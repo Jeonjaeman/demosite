@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>출하장부 - 축산 경매 출하 관리</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: '#2F6B3C',
+        'primary-soft': '#E8F1EA',
+        success: '#2E7D32',
+        warning: '#C77700',
+        'bg-main': '#F7F8F6',
+        'border-color': '#E5E7EB'
+      },
+      fontFamily: {
+        sans: ['Pretendard', 'sans-serif']
+      }
+    }
+  }
+}
+</script>
+<style>
+* { font-family: 'Pretendard', sans-serif; -webkit-tap-highlight-color: transparent; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.phone-frame { width: 390px; height: 844px; border-radius: 40px; border: 8px solid #1a1a1a; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.3); }
+@media (max-width: 768px) { .phone-frame { width: 100vw; height: 100vh; border-radius: 0; border: none; box-shadow: none; } }
+.toast { animation: slideUp 0.3s ease, fadeOut 0.3s ease 2s forwards; }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+.skeleton { background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.confidence-dot { width: 8px; height: 8px; border-radius: 50%; background: #C77700; display: inline-block; margin-right: 4px; }
+.tab-active { color: #2F6B3C; border-bottom: 2px solid #2F6B3C; font-weight: 600; }
+.card-hover { transition: transform 0.15s; }
+.card-hover:active { transform: scale(0.98); }
+</style>
+</head>
+<body class="bg-gray-900 min-h-screen flex items-center justify-center">
+
+<div class="phone-frame bg-bg-main flex flex-col relative overflow-hidden" id="app">
+  <!-- Header -->
+  <header class="bg-white px-5 pt-12 pb-3 border-b border-border-color flex items-center justify-between shrink-0">
+    <h1 class="text-lg font-bold text-primary">출하장부</h1>
+    <button onclick="resetDemo()" class="text-xs text-gray-400 px-2 py-1 rounded hover:bg-gray-100">초기화</button>
+  </header>
+
+  <!-- Content Area -->
+  <main class="flex-1 overflow-y-auto" id="content"></main>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="bg-white border-t border-border-color px-2 pb-6 pt-2 flex justify-around shrink-0" id="tabBar">
+    <button onclick="navigate('home')" class="flex flex-col items-center gap-1 px-3 py-1 tab-btn" data-tab="home">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="text-[10px]">홈</span>
+    </button>
+    <button onclick="navigate('upload')" class="flex flex-col items-center gap-1 px-3 py-1 tab-btn" data-tab="upload">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      <span class="text-[10px]">업로드</span>
+    </button>
+    <button onclick="navigate('records')" class="flex flex-col items-center gap-1 px-3 py-1 tab-btn" data-tab="records">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      <span class="text-[10px]">출하장부</span>
+    </button>
+    <button onclick="navigate('admin')" class="flex flex-col items-center gap-1 px-3 py-1 tab-btn" data-tab="admin">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+      <span class="text-[10px]">관리자</span>
+    </button>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-sm px-4 py-2 rounded-lg shadow-lg toast"></div>
+</div>
+
+<script>
+// ============ SAMPLE DATA ============
+const SAMPLES = {
+  sample1: {
+    name: '샘플1: 한우 암소 1두',
+    type: 'txt',
+    raw: `[음성축협 한우공판장]
+2025-06-18 경매결과
+출하주: 김영수
+─────────────
+이표번호 002-1234-5678
+성별: 암
+도체중: 412kg
+육질등급 1++
+육량등급 B
+경락단가 23,500원/kg
+경락금액 9,682,000원
+공제(수수료 등) 387,280원
+실수령액 9,294,720원`
+  },
+  sample2: {
+    name: '샘플2: 한우 3두 묶음',
+    type: 'txt',
+    raw: `[부경 한우공판장] 2025.06.19 경매
+출하주 박정호
+1) 410-2233-1100 거세 438kg 1+등급 B 21,800/kg = 9,548,400원
+2) 410-2233-1101 거세 451kg 1++ A 24,200/kg = 10,914,200원
+3) 410-2233-1102 암 395kg 1등급 B 19,500/kg = 7,702,500원
+합계 28,165,100원 / 공제 1,126,604 / 실수령 27,038,496`
+  },
+  sample3: {
+    name: '샘플3: 캡쳐 OCR(오타 포함)',
+    type: 'image',
+    raw: `음성축협 한무공판장
+2025-O6-2O 경매결과
+출하주 : 이순자
+이표 003-9988-7766
+암  도체중 4O5 kg
+육질 1+ 육량 8
+경락 22,300 원/kg
+경락금액 9,031,5OO 원
+공제   361,260
+실수령`
+  },
+  sample4: {
+    name: '샘플4: 비육돈',
+    type: 'txt',
+    raw: `[제일축산물공판장] 돼지경매 2025/06/17
+출하주: 농업회사법인 푸른들
+두수 18두
+총 출하중량 1,962kg
+평균 등급 1등급
+경락단가 5,420원/kg
+경락금액 10,634,040원
+공제 425,361원
+실수령 10,208,679원`
+  }
+};
+
+// ============ STATE ============
+const STORAGE_KEY = 'tengteng_demo_records';
+let APP_STATE = {
+  currentView: 'home',
+  records: [],
+  currentParsed: null,
+  editingRecord: null
+};
+
+function loadRecords() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEY);
+    APP_STATE.records = data ? JSON.parse(data) : [];
+  } catch(e) { APP_STATE.records = []; }
+  if (APP_STATE.records.length === 0) seedDemo();
+}
+
+function saveRecords() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(APP_STATE.records));
+}
+
+function seedDemo() {
+  const parsed = parseRaw(SAMPLES.sample1.raw);
+  const rec = {
+    id: 'rec_' + Date.now(),
+    createdAt: new Date().toISOString(),
+    source: { type: 'txt', raw: SAMPLES.sample1.raw },
+    ...parsed,
+    edits: []
+  };
+  APP_STATE.records = [rec];
+  saveRecords();
+}
+
+function resetDemo() {
+  localStorage.removeItem(STORAGE_KEY);
+  APP_STATE.records = [];
+  seedDemo();
+  navigate('home');
+  showToast('데모가 초기화되었습니다');
+}
+
+// ============ PARSER ============
+function parseRaw(raw) {
+  const text = raw.replace(/O/g, (m, offset) => {
+    const around = raw.substring(Math.max(0, offset-2), offset+2);
+    if (/\d/.test(around.replace(/O/g,''))) return '0';
+    return m;
+  });
+
+  const dateMatch = raw.match(/(20\d{2})[.\-\/]([\dO]{1,2})[.\-\/]([\dO]{1,2})/);
+  let auctionDate = '';
+  if (dateMatch) {
+    const y = dateMatch[1];
+    const m = dateMatch[2].replace(/O/g,'0').padStart(2,'0');
+    const d = dateMatch[3].replace(/O/g,'0').padStart(2,'0');
+    auctionDate = `${y}-${m}-${d}`;
+  }
+
+  const marketMatch = raw.match(/\[?\s*(.*?(?:공판장|축협|시장))/);
+  const market = marketMatch ? marketMatch[1].replace('한무','한우').trim() : '';
+
+  const shipperMatch = raw.match(/출하주[:\s]*([가-힣\s]{2,10})/);
+  const shipper = shipperMatch ? shipperMatch[1].trim() : '';
+
+  const isPig = /돼지|비육돈|돈/.test(raw);
+
+  // Multi-head detection
+  const lines = raw.split('\n');
+  const multiLinePattern = /^\d+\)\s/;
+  const multiLines = lines.filter(l => multiLinePattern.test(l.trim()));
+
+  let items = [];
+
+  if (multiLines.length > 0) {
+    // Multiple animals
+    multiLines.forEach(line => {
+      items.push(parseItemLine(line));
+    });
+    // Global deduction/payout
+    const deductMatch = raw.match(/공제[^\d]*([\d,]+)/);
+    const payoutMatch = raw.match(/(실수령|정산)[^\d]*([\d,]+)/);
+    const totalDeduct = deductMatch ? toNum(deductMatch[1]) : 0;
+    const totalPayout = payoutMatch ? toNum(payoutMatch[1]) : 0;
+    // distribute evenly for demo
+    const perDeduct = Math.round(totalDeduct / items.length);
+    const perPayout = Math.round(totalPayout / items.length);
+    items.forEach((item, i) => {
+      item.deduction = perDeduct;
+      item.netPayout = item.salePrice - perDeduct;
+    });
+  } else if (isPig) {
+    items.push(parsePigItem(raw));
+  } else {
+    items.push(parseSingleItem(raw));
+  }
+
+  return { auctionDate, market, shipper, items };
+}
+
+function parseSingleItem(raw) {
+  const tagMatch = raw.match(/(\d{3}[-\s]?\d{4}[-\s]?\d{4})/);
+  const sexMatch = raw.match(/(암|수|거세)/);
+  const weightMatch = raw.match(/(?:도체중|중량)[:\s]*([\dO,]+)\s*kg/i) || raw.match(/([\dO,]{2,4})\s*kg/);
+  const gradeMatch = raw.match(/(1\+\+|1\+|1등급|2등급|3등급|1등|2등|3등)/);
+  const yieldMatch = raw.match(/육량[등급:\s]*([ABC8])/);
+  const unitMatch = raw.match(/([\d,]+)\s*원?\s*\/\s*kg/) || raw.match(/경락단가[:\s]*([\d,]+)/);
+  const saleMatch = raw.match(/경락금?액[:\s]*([\d,O]+)/);
+  const deductMatch = raw.match(/공제[^\d]*([\d,]+)/);
+  const payoutMatch = raw.match(/(실수령|정산)[액:\s]*([\d,]+)/);
+
+  const carcassWeightKg = weightMatch ? toNum(weightMatch[1].replace(/O/g,'0')) : 0;
+  const meatGrade = gradeMatch ? normalizeGrade(gradeMatch[1]) : '';
+  const yieldGrade = yieldMatch ? (yieldMatch[1] === '8' ? 'B' : yieldMatch[1]) : '';
+  const unitPrice = unitMatch ? toNum(unitMatch[1]) : 0;
+  const salePrice = saleMatch ? toNum(saleMatch[1].replace(/O/g,'0')) : 0;
+  const deduction = deductMatch ? toNum(deductMatch[1]) : 0;
+  let netPayout = payoutMatch ? toNum(payoutMatch[2] || payoutMatch[1]) : 0;
+  if (!netPayout && salePrice && deduction) netPayout = salePrice - deduction;
+
+  const confidence = {};
+  if (weightMatch && /O/.test(weightMatch[1])) confidence.carcassWeightKg = 0.7;
+  if (yieldMatch && yieldMatch[1] === '8') confidence.yieldGrade = 0.65;
+  if (!payoutMatch) confidence.netPayout = 0.5;
+  const tagNo = tagMatch ? tagMatch[1].replace(/\s/g,'-') : '';
+  if (tagNo) confidence.tagNo = 0.98;
+
+  const calculated = unitPrice * carcassWeightKg;
+  if (salePrice && calculated && Math.abs(calculated - salePrice) / salePrice > 0.01) {
+    confidence.salePrice = 0.7;
+  }
+
+  return {
+    category: '한우',
+    tagNo,
+    sex: sexMatch ? sexMatch[1] : '',
+    carcassWeightKg,
+    meatGrade,
+    yieldGrade,
+    unitPrice,
+    salePrice,
+    deduction,
+    netPayout,
+    memo: '',
+    confidence
+  };
+}
+
+function parseItemLine(line) {
+  const tagMatch = line.match(/(\d{3}[-]?\d{4}[-]?\d{4})/);
+  const sexMatch = line.match(/(암|수|거세)/);
+  const weightMatch = line.match(/([\d,]+)\s*kg/);
+  const gradeMatch = line.match(/(1\+\+|1\+|1등급|2등급|3등급|1등|2등|3등)/);
+  const yieldMatch = line.match(/([ABC])\s/);
+  const unitMatch = line.match(/([\d,]+)\s*\/\s*kg/);
+  const saleMatch = line.match(/=\s*([\d,]+)/);
+
+  return {
+    category: '한우',
+    tagNo: tagMatch ? tagMatch[1] : '',
+    sex: sexMatch ? sexMatch[1] : '',
+    carcassWeightKg: weightMatch ? toNum(weightMatch[1]) : 0,
+    meatGrade: gradeMatch ? normalizeGrade(gradeMatch[1]) : '',
+    yieldGrade: yieldMatch ? yieldMatch[1] : '',
+    unitPrice: unitMatch ? toNum(unitMatch[1]) : 0,
+    salePrice: saleMatch ? toNum(saleMatch[1]) : 0,
+    deduction: 0,
+    netPayout: 0,
+    memo: '',
+    confidence: { tagNo: 0.98 }
+  };
+}
+
+function parsePigItem(raw) {
+  const countMatch = raw.match(/(\d+)\s*두/);
+  const weightMatch = raw.match(/중량[:\s]*([\d,]+)\s*kg/);
+  const gradeMatch = raw.match(/등급[:\s]*(1등급|2등급|3등급|1|2|3)/);
+  const unitMatch = raw.match(/([\d,]+)\s*원?\s*\/\s*kg/) || raw.match(/경락단가[:\s]*([\d,]+)/);
+  const saleMatch = raw.match(/경락금?액[:\s]*([\d,]+)/);
+  const deductMatch = raw.match(/공제[^\d]*([\d,]+)/);
+  const payoutMatch = raw.match(/(실수령|정산)[^\d]*([\d,]+)/);
+
+  return {
+    category: '돼지',
+    tagNo: countMatch ? `${countMatch[1]}두` : '',
+    sex: '-',
+    carcassWeightKg: weightMatch ? toNum(weightMatch[1]) : 0,
+    meatGrade: gradeMatch ? normalizeGrade(gradeMatch[1]) : '',
+    yieldGrade: '-',
+    unitPrice: unitMatch ? toNum(unitMatch[1]) : 0,
+    salePrice: saleMatch ? toNum(saleMatch[1]) : 0,
+    deduction: deductMatch ? toNum(deductMatch[1]) : 0,
+    netPayout: payoutMatch ? toNum(payoutMatch[2] || payoutMatch[1]) : 0,
+    memo: '',
+    confidence: {}
+  };
+}
+
+function toNum(s) { return parseInt(String(s).replace(/[,\s]/g,''), 10) || 0; }
+function normalizeGrade(g) {
+  if (/1\+\+/.test(g)) return '1++';
+  if (/1\+/.test(g)) return '1+';
+  if (/1/.test(g)) return '1';
+  if (/2/.test(g)) return '2';
+  if (/3/.test(g)) return '3';
+  return g;
+}
+function formatNum(n) { return n ? n.toLocaleString('ko-KR') : '0'; }
+
+// ============ NAVIGATION ============
+function navigate(view, data) {
+  APP_STATE.currentView = view;
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.toggle('tab-active', btn.dataset.tab === view);
+    btn.classList.toggle('text-gray-400', btn.dataset.tab !== view);
+  });
+  render(data);
+}
+
+function render(data) {
+  const el = document.getElementById('content');
+  switch(APP_STATE.currentView) {
+    case 'home': el.innerHTML = renderHome(); break;
+    case 'upload': el.innerHTML = renderUpload(); break;
+    case 'processing': el.innerHTML = renderProcessing(); startProcessing(data); break;
+    case 'result': el.innerHTML = renderResult(); break;
+    case 'records': el.innerHTML = renderRecords(); break;
+    case 'detail': el.innerHTML = renderDetail(data); break;
+    case 'admin': el.innerHTML = renderAdmin(); break;
+  }
+}
+
+// ============ VIEWS ============
+function renderHome() {
+  const records = APP_STATE.records;
+  const thisMonth = records.filter(r => r.auctionDate && r.auctionDate.startsWith(new Date().toISOString().slice(0,7)));
+  const totalSale = records.reduce((s,r) => s + r.items.reduce((a,i) => a + (i.salePrice||0), 0), 0);
+  const totalWeight = records.reduce((s,r) => s + r.items.reduce((a,i) => a + (i.carcassWeightKg||0), 0), 0);
+  const avgUnit = totalWeight ? Math.round(totalSale / totalWeight) : 0;
+  const recent = records.slice(-3).reverse();
+
+  return `
+    <div class="p-5 fade-in">
+      <p class="text-gray-600 text-sm mb-4">안녕하세요, 오늘도 좋은 경매 결과 기원합니다.</p>
+      <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-white rounded-xl p-3 text-center shadow-sm border border-border-color">
+          <p class="text-2xl font-bold text-primary tabular-nums">${records.length}</p>
+          <p class="text-[11px] text-gray-500 mt-1">이번 달 출하</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 text-center shadow-sm border border-border-color">
+          <p class="text-lg font-bold text-gray-900 tabular-nums">${totalSale >= 10000000 ? (totalSale/10000).toFixed(0)+'만' : formatNum(totalSale)}</p>
+          <p class="text-[11px] text-gray-500 mt-1">누적 경락금액</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 text-center shadow-sm border border-border-color">
+          <p class="text-lg font-bold text-gray-900 tabular-nums">${formatNum(avgUnit)}</p>
+          <p class="text-[11px] text-gray-500 mt-1">평균 단가/kg</p>
+        </div>
+      </div>
+
+      <h2 class="text-sm font-semibold text-gray-700 mb-3">최근 출하</h2>
+      <div class="space-y-2 mb-6">
+        ${recent.map(r => `
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-border-color card-hover cursor-pointer" onclick="navigate('detail','${r.id}')">
+            <div class="flex justify-between items-center">
+              <div>
+                <p class="font-medium text-sm">${r.market || '공판장'}</p>
+                <p class="text-xs text-gray-500">${r.auctionDate} · ${r.shipper} · ${r.items.length}두</p>
+              </div>
+              <p class="font-bold text-sm tabular-nums">${formatNum(r.items.reduce((a,i)=>a+(i.netPayout||i.salePrice||0),0))}원</p>
+            </div>
+          </div>
+        `).join('')}
+        ${recent.length === 0 ? '<p class="text-center text-gray-400 text-sm py-4">출하 기록이 없습니다</p>' : ''}
+      </div>
+
+      <button onclick="navigate('upload')" class="w-full bg-primary text-white py-4 rounded-xl font-semibold text-base shadow-lg active:bg-green-800 transition">
+        + 경매결과 등록
+      </button>
+    </div>
+  `;
+}
+
+function renderUpload() {
+  return `
+    <div class="p-5 fade-in">
+      <h2 class="text-lg font-bold mb-4">경매결과 등록</h2>
+
+      <div class="flex border-b border-border-color mb-4">
+        <button id="tabImg" onclick="switchUploadTab('image')" class="flex-1 py-3 text-sm font-medium text-center border-b-2 border-primary text-primary">카톡 캡쳐 이미지</button>
+        <button id="tabTxt" onclick="switchUploadTab('txt')" class="flex-1 py-3 text-sm font-medium text-center text-gray-400">카톡 TXT 붙여넣기</button>
+      </div>
+
+      <div id="uploadImage">
+        <p class="text-sm text-gray-600 mb-3">샘플 이미지를 선택하세요:</p>
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          ${Object.entries(SAMPLES).map(([key, s]) => `
+            <button onclick="selectSample('${key}','image')" class="sample-btn bg-white border-2 border-border-color rounded-xl p-3 text-left hover:border-primary transition" data-key="${key}">
+              <div class="bg-gray-100 rounded-lg h-16 flex items-center justify-center mb-2">
+                <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </div>
+              <p class="text-xs font-medium text-gray-700">${s.name}</p>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div id="uploadTxt" class="hidden">
+        <p class="text-sm text-gray-600 mb-3">원문 텍스트를 붙여넣거나 샘플을 선택하세요:</p>
+        <div class="flex gap-2 mb-3 flex-wrap">
+          ${Object.entries(SAMPLES).map(([key, s]) => `
+            <button onclick="selectSample('${key}','txt')" class="text-xs bg-primary-soft text-primary px-3 py-1.5 rounded-full font-medium hover:bg-green-200 transition">${s.name.split(':')[0]}</button>
+          `).join('')}
+        </div>
+        <textarea id="rawInput" class="w-full h-40 border border-border-color rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-primary" placeholder="경매결과 원문을 여기에 붙여넣기..."></textarea>
+      </div>
+
+      <button id="analyzeBtn" onclick="startAnalysis()" class="w-full bg-primary text-white py-4 rounded-xl font-semibold text-base mt-4 shadow-lg active:bg-green-800 transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+        분석하기
+      </button>
+    </div>
+  `;
+}
+
+let selectedSampleKey = null;
+function switchUploadTab(tab) {
+  document.getElementById('uploadImage').classList.toggle('hidden', tab !== 'image');
+  document.getElementById('uploadTxt').classList.toggle('hidden', tab !== 'txt');
+  document.getElementById('tabImg').classList.toggle('text-primary', tab === 'image');
+  document.getElementById('tabImg').classList.toggle('border-primary', tab === 'image');
+  document.getElementById('tabImg').classList.toggle('text-gray-400', tab !== 'image');
+  document.getElementById('tabImg').classList.toggle('border-transparent', tab !== 'image');
+  document.getElementById('tabTxt').classList.toggle('text-primary', tab === 'txt');
+  document.getElementById('tabTxt').classList.toggle('border-primary', tab === 'txt');
+  document.getElementById('tabTxt').classList.toggle('text-gray-400', tab !== 'txt');
+  document.getElementById('tabTxt').classList.toggle('border-transparent', tab !== 'txt');
+}
+
+function selectSample(key, mode) {
+  selectedSampleKey = key;
+  document.querySelectorAll('.sample-btn').forEach(b => {
+    b.classList.toggle('border-primary', b.dataset.key === key);
+    b.classList.toggle('border-border-color', b.dataset.key !== key);
+  });
+  if (mode === 'txt') {
+    document.getElementById('rawInput').value = SAMPLES[key].raw;
+  }
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+function startAnalysis() {
+  const txtArea = document.getElementById('rawInput');
+  const raw = (txtArea && !txtArea.closest('.hidden')) ? txtArea.value : (selectedSampleKey ? SAMPLES[selectedSampleKey].raw : '');
+  if (!raw && !selectedSampleKey) return;
+  const finalRaw = raw || SAMPLES[selectedSampleKey].raw;
+  APP_STATE.currentView = 'processing';
+  render({ raw: finalRaw, type: selectedSampleKey ? SAMPLES[selectedSampleKey].type : 'txt' });
+}
+
+function renderProcessing() {
+  return `
+    <div class="p-5 flex flex-col items-center justify-center h-full fade-in">
+      <div class="w-16 h-16 border-4 border-primary-soft border-t-primary rounded-full animate-spin mb-6"></div>
+      <p id="procMsg" class="text-sm text-gray-600 font-medium">이미지에서 텍스트 추출 중...</p>
+      <div class="mt-6 w-full space-y-3">
+        <div class="skeleton h-4 rounded w-full"></div>
+        <div class="skeleton h-4 rounded w-3/4"></div>
+        <div class="skeleton h-4 rounded w-5/6"></div>
+      </div>
+    </div>
+  `;
+}
+
+function startProcessing(data) {
+  const msgs = ['이미지에서 텍스트 추출 중...', '경매결과 인식 중...', '항목 정리 중...'];
+  let i = 0;
+  const iv = setInterval(() => {
+    i++;
+    if (i < msgs.length) {
+      const el = document.getElementById('procMsg');
+      if (el) el.textContent = msgs[i];
+    } else {
+      clearInterval(iv);
+      const parsed = parseRaw(data.raw);
+      APP_STATE.currentParsed = { ...parsed, source: { type: data.type, raw: data.raw } };
+      APP_STATE.currentView = 'result';
+      render();
+    }
+  }, 600);
+}
+
+function renderResult() {
+  const p = APP_STATE.currentParsed;
+  if (!p) return '<p class="p-5">데이터 없음</p>';
+
+  let rawSection = '';
+  if (p.source.type === 'image') {
+    rawSection = `
+      <details class="mb-4">
+        <summary class="text-sm text-gray-600 cursor-pointer hover:text-primary">원문 보기</summary>
+        <pre class="mt-2 bg-gray-50 border border-border-color rounded-lg p-3 text-xs text-gray-700 whitespace-pre-wrap overflow-x-auto">${escHtml(p.source.raw)}</pre>
+      </details>
+    `;
+  }
+
+  return `
+    <div class="p-5 fade-in">
+      <div class="bg-primary-soft border border-green-200 rounded-xl px-4 py-3 mb-4 flex items-center gap-2">
+        <svg class="w-5 h-5 text-primary shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+        <p class="text-sm text-primary font-medium">자동 인식 완료 · 저장 전 검수해 주세요</p>
+      </div>
+
+      ${rawSection}
+
+      <div class="grid grid-cols-3 gap-2 mb-4 text-sm">
+        <div class="bg-white rounded-lg p-2 border border-border-color">
+          <p class="text-[10px] text-gray-500">경매일</p>
+          <input class="w-full font-medium text-sm mt-0.5 border-0 p-0 focus:outline-none" value="${p.auctionDate}" data-field="auctionDate" onchange="updateParsedField(this)">
+        </div>
+        <div class="bg-white rounded-lg p-2 border border-border-color">
+          <p class="text-[10px] text-gray-500">공판장</p>
+          <input class="w-full font-medium text-sm mt-0.5 border-0 p-0 focus:outline-none truncate" value="${p.market}" data-field="market" onchange="updateParsedField(this)">
+        </div>
+        <div class="bg-white rounded-lg p-2 border border-border-color">
+          <p class="text-[10px] text-gray-500">출하주</p>
+          <input class="w-full font-medium text-sm mt-0.5 border-0 p-0 focus:outline-none" value="${p.shipper}" data-field="shipper" onchange="updateParsedField(this)">
+        </div>
+      </div>
+
+      <div class="space-y-3 mb-4">
+        ${p.items.map((item, idx) => renderItemCard(item, idx)).join('')}
+      </div>
+
+      <button onclick="saveRecord()" class="w-full bg-primary text-white py-4 rounded-xl font-semibold text-base shadow-lg active:bg-green-800 transition">
+        출하장부에 저장
+      </button>
+    </div>
+  `;
+}
+
+function renderItemCard(item, idx) {
+  const conf = item.confidence || {};
+  const fields = [
+    { key: 'category', label: '품목', val: item.category },
+    { key: 'tagNo', label: item.category === '돼지' ? '두수' : '이표번호', val: item.tagNo },
+    { key: 'sex', label: '성별', val: item.sex },
+    { key: 'carcassWeightKg', label: item.category === '돼지' ? '총중량(kg)' : '도체중(kg)', val: item.carcassWeightKg },
+    { key: 'meatGrade', label: '육질등급', val: item.meatGrade },
+    { key: 'yieldGrade', label: '육량등급', val: item.yieldGrade },
+    { key: 'unitPrice', label: '경락단가(원/kg)', val: formatNum(item.unitPrice) },
+    { key: 'salePrice', label: '경락금액', val: formatNum(item.salePrice) },
+    { key: 'deduction', label: '공제액', val: formatNum(item.deduction) },
+    { key: 'netPayout', label: '실수령액', val: formatNum(item.netPayout) },
+  ];
+
+  const calculated = item.unitPrice * item.carcassWeightKg;
+  const mismatch = item.salePrice && calculated && Math.abs(calculated - item.salePrice) / item.salePrice > 0.01;
+
+  return `
+    <div class="bg-white rounded-xl border border-border-color p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-semibold text-primary bg-primary-soft px-2 py-0.5 rounded">${item.category} #${idx+1}</span>
+        ${Object.keys(conf).some(k => conf[k] < 0.8) ? '<span class="text-xs text-warning font-medium">확인 필요</span>' : '<span class="text-xs text-success font-medium">정상 인식</span>'}
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        ${fields.map(f => {
+          const isLow = conf[f.key] && conf[f.key] < 0.8;
+          const borderClass = isLow ? 'border-warning' : 'border-border-color';
+          return `
+            <div class="relative">
+              ${isLow ? '<span class="confidence-dot absolute top-2 left-2"></span>' : ''}
+              <div class="border ${borderClass} rounded-lg p-2 ${isLow ? 'bg-orange-50' : ''}">
+                <p class="text-[10px] text-gray-500 ${isLow ? 'text-warning' : ''}">${f.label}${isLow ? ' ⚠️' : ''}</p>
+                <input class="w-full text-sm font-medium mt-0.5 border-0 p-0 focus:outline-none bg-transparent tabular-nums" value="${f.val}" data-idx="${idx}" data-key="${f.key}" onchange="updateItemField(this)">
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      ${mismatch ? `<p class="text-xs text-warning mt-2 bg-orange-50 rounded px-2 py-1">⚠️ 검산 불일치: ${formatNum(item.unitPrice)} × ${item.carcassWeightKg} = ${formatNum(calculated)} ≠ ${formatNum(item.salePrice)}</p>` : `<p class="text-xs text-success mt-2">✓ 검산: ${formatNum(item.unitPrice)} × ${item.carcassWeightKg} = ${formatNum(calculated)}</p>`}
+    </div>
+  `;
+}
+
+function updateParsedField(el) {
+  const field = el.dataset.field;
+  APP_STATE.currentParsed[field] = el.value;
+}
+
+function updateItemField(el) {
+  const idx = parseInt(el.dataset.idx);
+  const key = el.dataset.key;
+  const item = APP_STATE.currentParsed.items[idx];
+  const before = item[key];
+  let val = el.value;
+  if (['carcassWeightKg','unitPrice','salePrice','deduction','netPayout'].includes(key)) {
+    val = toNum(val);
+  }
+  item[key] = val;
+  if (!APP_STATE.currentParsed.edits) APP_STATE.currentParsed.edits = [];
+  if (String(before) !== String(val)) {
+    APP_STATE.currentParsed.edits.push({ field: `items[${idx}].${key}`, before: String(before), after: String(val), at: new Date().toISOString() });
+  }
+}
+
+function saveRecord() {
+  const p = APP_STATE.currentParsed;
+  const rec = {
+    id: 'rec_' + Date.now(),
+    createdAt: new Date().toISOString(),
+    source: p.source,
+    auctionDate: p.auctionDate,
+    market: p.market,
+    shipper: p.shipper,
+    items: p.items,
+    edits: p.edits || []
+  };
+  APP_STATE.records.push(rec);
+  saveRecords();
+  APP_STATE.currentParsed = null;
+  selectedSampleKey = null;
+  navigate('records');
+  showToast('저장되었습니다');
+}
+
+function renderRecords() {
+  const records = [...APP_STATE.records].reverse();
+  return `
+    <div class="p-5 fade-in">
+      <h2 class="text-lg font-bold mb-4">출하장부</h2>
+      <div class="space-y-2">
+        ${records.map(r => `
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-border-color card-hover cursor-pointer" onclick="navigate('detail','${r.id}')">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="font-semibold text-sm">${r.market || '공판장'}</p>
+                <p class="text-xs text-gray-500 mt-0.5">${r.auctionDate} · ${r.shipper} · ${r.items.length}두</p>
+                <p class="text-xs text-gray-400 mt-0.5">${r.items.map(i=>i.category).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}</p>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-sm tabular-nums">${formatNum(r.items.reduce((a,i)=>a+(i.netPayout||i.salePrice||0),0))}원</p>
+                <p class="text-[10px] text-gray-400">실수령</p>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+        ${records.length === 0 ? '<p class="text-center text-gray-400 py-8">출하 기록이 없습니다</p>' : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderDetail(id) {
+  const rec = APP_STATE.records.find(r => r.id === id);
+  if (!rec) return '<p class="p-5">기록을 찾을 수 없습니다</p>';
+  return `
+    <div class="p-5 fade-in">
+      <button onclick="navigate('records')" class="text-sm text-primary mb-3 flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        목록으로
+      </button>
+      <div class="bg-white rounded-xl border border-border-color p-4 mb-4">
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <h3 class="font-bold">${rec.market}</h3>
+            <p class="text-sm text-gray-500">${rec.auctionDate} · ${rec.shipper}</p>
+          </div>
+          <button onclick="deleteRecord('${rec.id}')" class="text-xs text-red-400 hover:text-red-600">삭제</button>
+        </div>
+        ${rec.items.map((item, idx) => `
+          <div class="border-t border-border-color pt-3 mt-3">
+            <p class="text-xs font-semibold text-primary mb-2">${item.category} #${idx+1}</p>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              <p class="text-gray-500">이표번호</p><p class="font-medium tabular-nums">${item.tagNo}</p>
+              <p class="text-gray-500">성별</p><p class="font-medium">${item.sex}</p>
+              <p class="text-gray-500">도체중</p><p class="font-medium tabular-nums">${item.carcassWeightKg}kg</p>
+              <p class="text-gray-500">육질등급</p><p class="font-medium">${item.meatGrade}</p>
+              <p class="text-gray-500">육량등급</p><p class="font-medium">${item.yieldGrade}</p>
+              <p class="text-gray-500">경락단가</p><p class="font-medium tabular-nums">${formatNum(item.unitPrice)}원/kg</p>
+              <p class="text-gray-500">경락금액</p><p class="font-medium tabular-nums">${formatNum(item.salePrice)}원</p>
+              <p class="text-gray-500">공제액</p><p class="font-medium tabular-nums">${formatNum(item.deduction)}원</p>
+              <p class="text-gray-500">실수령액</p><p class="font-bold tabular-nums text-primary">${formatNum(item.netPayout)}원</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <details class="mb-4">
+        <summary class="text-sm text-gray-600 cursor-pointer hover:text-primary font-medium">원문 보기</summary>
+        <pre class="mt-2 bg-gray-50 border border-border-color rounded-lg p-3 text-xs text-gray-700 whitespace-pre-wrap">${escHtml(rec.source.raw)}</pre>
+      </details>
+
+      ${rec.edits && rec.edits.length > 0 ? `
+        <details class="mb-4">
+          <summary class="text-sm text-gray-600 cursor-pointer hover:text-primary font-medium">수정 이력 (${rec.edits.length}건)</summary>
+          <div class="mt-2 space-y-2">
+            ${rec.edits.map(e => `
+              <div class="bg-orange-50 border border-orange-100 rounded-lg p-2 text-xs">
+                <span class="text-gray-500">${e.field}</span>:
+                <span class="line-through text-red-400">${e.before}</span> →
+                <span class="text-primary font-medium">${e.after}</span>
+                <span class="text-gray-400 ml-1">${new Date(e.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</span>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      ` : ''}
+    </div>
+  `;
+}
+
+function deleteRecord(id) {
+  APP_STATE.records = APP_STATE.records.filter(r => r.id !== id);
+  saveRecords();
+  navigate('records');
+  showToast('삭제되었습니다');
+}
+
+function renderAdmin() {
+  const records = APP_STATE.records;
+  const rec = records[records.length - 1];
+  if (!rec) return '<div class="p-5"><p class="text-gray-400 text-center py-8">데이터가 없습니다</p></div>';
+
+  const shipperCounts = {};
+  records.forEach(r => { shipperCounts[r.shipper] = (shipperCounts[r.shipper]||0) + 1; });
+
+  return `
+    <div class="p-4 fade-in">
+      <div class="flex items-center gap-2 mb-3">
+        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        <h2 class="text-base font-bold">관리자 웹 미리보기</h2>
+      </div>
+
+      <div class="flex gap-2 mb-3 overflow-x-auto pb-1">
+        ${Object.entries(shipperCounts).map(([name, cnt]) => `
+          <div class="bg-white rounded-lg px-3 py-2 border border-border-color shrink-0">
+            <p class="text-[10px] text-gray-500">출하주</p>
+            <p class="text-sm font-medium">${name} <span class="text-primary">${cnt}건</span></p>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="bg-white rounded-xl border border-border-color overflow-hidden">
+        <div class="grid grid-cols-3 text-[10px] font-semibold text-gray-500 bg-gray-50 border-b border-border-color">
+          <div class="p-2 border-r border-border-color">원문</div>
+          <div class="p-2 border-r border-border-color">파싱 결과</div>
+          <div class="p-2">수정 이력</div>
+        </div>
+        <div class="grid grid-cols-3 text-[11px] min-h-[200px]">
+          <div class="p-2 border-r border-border-color overflow-y-auto max-h-[300px]">
+            <pre class="whitespace-pre-wrap text-gray-600 leading-relaxed">${escHtml(rec.source.raw)}</pre>
+          </div>
+          <div class="p-2 border-r border-border-color overflow-y-auto max-h-[300px]">
+            <div class="space-y-1">
+              <p><span class="text-gray-400">경매일:</span> ${rec.auctionDate}</p>
+              <p><span class="text-gray-400">공판장:</span> ${rec.market}</p>
+              <p><span class="text-gray-400">출하주:</span> ${rec.shipper}</p>
+              ${rec.items.map((item, idx) => `
+                <div class="border-t border-gray-100 pt-1 mt-1">
+                  <p class="font-semibold text-primary">#${idx+1} ${item.category}</p>
+                  <p>${item.tagNo} / ${item.sex}</p>
+                  <p>${item.carcassWeightKg}kg / ${item.meatGrade} / ${item.yieldGrade}</p>
+                  <p>${formatNum(item.unitPrice)}/kg</p>
+                  <p class="font-medium">${formatNum(item.salePrice)}원</p>
+                  <p>공제 ${formatNum(item.deduction)}</p>
+                  <p class="text-primary font-medium">실수령 ${formatNum(item.netPayout)}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="p-2 overflow-y-auto max-h-[300px]">
+            ${rec.edits && rec.edits.length > 0 ? rec.edits.map(e => `
+              <div class="mb-2 pb-2 border-b border-gray-50">
+                <p class="text-gray-400">${e.field}</p>
+                <p><span class="text-red-400 line-through">${e.before}</span></p>
+                <p><span class="text-primary">→ ${e.after}</span></p>
+                <p class="text-gray-300">${new Date(e.at).toLocaleTimeString('ko-KR')}</p>
+              </div>
+            `).join('') : '<p class="text-gray-400 text-center py-4">수정 없음</p>'}
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-[10px] text-gray-400 mt-4">* PC 관리자 화면에서는 더 넓은 레이아웃으로 표시됩니다</p>
+    </div>
+  `;
+}
+
+// ============ UTILS ============
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 2500);
+}
+
+// ============ INIT ============
+loadRecords();
+navigate('home');
+</script>
+
+<!-- Footer Branding -->
+<div class="fixed bottom-2 right-4 text-[10px] text-gray-500 opacity-60">
+  made by 탱탱소프트 · tengtengsoft.kr
+</div>
+
+</body>
+</html>
